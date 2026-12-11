@@ -42,3 +42,8 @@
 
 3. Открыть [avito.ipynb](avito.ipynb) и в нужном окружении запустить все ячейки ноутбука
 4. Для получения сабмита нужно включить `MAKE_SUBMISSION = True` перед запуском и появится файл `submission-e5-rrf-notebook-top10.txt`
+
+
+(Картинка)[https://pin.it/4MuaHxNTW]
+
+(И ещё)[https://pin.it/AW8R1vrnQ]
