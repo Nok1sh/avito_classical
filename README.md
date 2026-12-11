@@ -44,6 +44,6 @@
 4. Для получения сабмита нужно включить `MAKE_SUBMISSION = True` перед запуском и появится файл `submission-e5-rrf-notebook-top10.txt`
 
 
-(Картинка)[https://pin.it/4MuaHxNTW]
+[Картинка](https://pin.it/4MuaHxNTW)
 
-(И ещё)[https://pin.it/AW8R1vrnQ]
+[И ещё](https://pin.it/AW8R1vrnQ)
