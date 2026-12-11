@@ -1,4 +1,4 @@
-"""Build the BM25, E5, and RRF feature caches used by avito_results.ipynb."""
+"""Build the BM25, E5, and RRF feature caches used by avito.ipynb."""
 
 import argparse
 import json
