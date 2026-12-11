@@ -1,0 +1,14 @@
+/.venv/
+/.models/
+/catboost_info/
+__pycache__/
+.ipynb_checkpoints/
+
+/train.csv
+/train.csv.gz
+/test.csv
+/test.csv.gz
+/sample_submission.csv
+/packed_sample_submission.csv
+/submission*.csv
+/submission*.txt
