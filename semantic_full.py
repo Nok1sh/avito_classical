@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import re
 from collections import Counter
 from functools import lru_cache
@@ -16,7 +17,11 @@ KEYS = ["search_id", "item_id"]
 METADATA = [*KEYS, "day", "target"]
 TOKEN = re.compile(r"[^\W_]+")
 RRF_OFFSET = 60
+MODEL_REPO = "Xenova/multilingual-e5-small"
+MODEL_REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78"
 MODEL_DIR = Path(".models/e5-small")
+MODEL_FILE = "onnx/model_int8.onnx"
+MODEL_FILES = (MODEL_FILE, "tokenizer.json", "tokenizer_config.json", "config.json", "special_tokens_map.json")
 CACHE = Path(".models/e5-full-cache")
 
 
@@ -129,33 +134,42 @@ def append_local_price(data, frame, price_stats):
     return np.column_stack((data, relative_price.to_numpy("float32")))
 
 
+def prepare_e5_model():
+    missing = [name for name in MODEL_FILES if not (MODEL_DIR / name).is_file()]
+    if missing:
+        os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+        from huggingface_hub import snapshot_download
+
+        snapshot_download(
+            repo_id=MODEL_REPO, revision=MODEL_REVISION, local_dir=MODEL_DIR,
+            allow_patterns=missing, token=False,
+        )
+
+
 class Encoder:
     def __init__(self, threads):
-        import onnxruntime as ort
-        from tokenizers import Tokenizer
+        prepare_e5_model()
+        from fastembed import TextEmbedding
+        from fastembed.common.model_description import ModelSource, PoolingType
 
-        self.tokenizer = Tokenizer.from_file(str(MODEL_DIR / "tokenizer.json"))
-        self.tokenizer.enable_truncation(max_length=48)
-        self.tokenizer.enable_padding(pad_id=1, pad_token="<pad>")
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = threads
-        options.inter_op_num_threads = 1
-        self.session = ort.InferenceSession(
-            str(MODEL_DIR / "onnx/model_int8.onnx"), sess_options=options,
-            providers=["CPUExecutionProvider"],
+        if not any(model["model"] == MODEL_REPO for model in TextEmbedding.list_supported_models()):
+            TextEmbedding.add_custom_model(
+                model=MODEL_REPO, sources=ModelSource(hf=MODEL_REPO), model_file=MODEL_FILE,
+                dim=384, pooling=PoolingType.MEAN, normalization=True,
+            )
+        embedding = TextEmbedding(
+            model_name=MODEL_REPO, cache_dir=str(MODEL_DIR), specific_model_path=str(MODEL_DIR),
+            threads=threads, providers=["CPUExecutionProvider"],
         )
-        self.inputs = {item.name for item in self.session.get_inputs()}
+        self.model = embedding.model
+        self.model.tokenizer.enable_truncation(max_length=48)
+        self.model.tokenizer.enable_padding(pad_id=1, pad_token="<pad>")
 
     def encode(self, texts, prefix):
-        enc = self.tokenizer.encode_batch([prefix + text for text in texts])
-        mask = np.array([item.attention_mask for item in enc], dtype=np.int64)
-        inputs = {
-            "input_ids": np.array([item.ids for item in enc], dtype=np.int64),
-            "attention_mask": mask,
-            "token_type_ids": np.array([item.type_ids for item in enc], dtype=np.int64),
-        }
-        hidden = self.session.run(None, {key: inputs[key] for key in self.inputs})[0]
-        pooled = (hidden * mask[:, :, None].astype(np.float32)).sum(axis=1)
+        output = self.model.onnx_embed([prefix + text for text in texts])
+        # Keep the float32 pooling used to produce the original feature cache.
+        mask = output.attention_mask[:, :, None].astype(np.float32)
+        pooled = (output.model_output * mask).sum(axis=1)
         return pooled / np.maximum(np.linalg.norm(pooled, axis=1, keepdims=True), 1e-12)
 
 
@@ -223,10 +237,11 @@ def fusion(frame, lexical, semantic):
 
 
 def identify_inputs():
+    prepare_e5_model()
     paths = [
         Path("train.csv"),
         MODEL_DIR / "tokenizer.json",
-        MODEL_DIR / "onnx/model_int8.onnx",
+        MODEL_DIR / MODEL_FILE,
     ]
     return {
         "version": 1,

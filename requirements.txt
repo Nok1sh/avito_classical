@@ -1,5 +1,7 @@
 bm25-vectorizer==0.0.4
 catboost==1.2.10
+fastembed==0.9.1
+huggingface-hub==1.33.0
 ipykernel==7.4.0
 matplotlib==3.11.2
 numpy==2.5.5
