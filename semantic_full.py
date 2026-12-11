@@ -1,10 +1,12 @@
 """Build the BM25, E5, and RRF feature caches used by avito.ipynb."""
 
 import argparse
+import gzip
 import json
 import math
 import os
 import re
+import shutil
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -23,6 +25,24 @@ MODEL_DIR = Path(".models/e5-small")
 MODEL_FILE = "onnx/model_int8.onnx"
 MODEL_FILES = (MODEL_FILE, "tokenizer.json", "tokenizer_config.json", "config.json", "special_tokens_map.json")
 CACHE = Path(".models/e5-full-cache")
+
+
+def prepare_csv_files(*, include_test=True):
+    paths = (Path("train.csv"), Path("test.csv")) if include_test else (Path("train.csv"),)
+    for path in paths:
+        if path.is_file():
+            continue
+        archive = path.with_suffix(".csv.gz")
+        pending = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        try:
+            with gzip.open(archive, "rb") as source, pending.open("wb") as destination:
+                shutil.copyfileobj(source, destination)
+            if not path.exists():
+                pending.replace(path)
+        except gzip.BadGzipFile as error:
+            raise ValueError(f"Cannot unpack {archive}. If it is a Git LFS pointer, run git lfs pull.") from error
+        finally:
+            pending.unlink(missing_ok=True)
 
 
 def tokens(text):
@@ -358,6 +378,7 @@ def main():
     if args.threads < 1:
         parser.error("--threads must be positive")
 
+    prepare_csv_files(include_test=args.validation_day is None)
     cache = cache_directory()
     if not args.prepare_test_cache:
         cosine = prepare_cosine(cache, args.threads)

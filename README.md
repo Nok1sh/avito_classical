@@ -28,11 +28,17 @@
 
 ## Как запустить
 
-1. Создать окружение с Python 3.12 и установить зависимости командой `python -m pip install -r requirements.txt`
-2. Распаковать данные задания в `train.csv` и `test.csv` в корне проекта. Там же оставить исходный `test.csv.gz` для упаковщика
-3. Запустить `python semantic_full.py` из корня проекта. При первом запуске нужные файлы [E5](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78) скачаются автоматически. FastEmbed рассчитает эмбеддинги на CPU, а готовые признаки сохранятся в `.models/e5-full-cache/`
-4. Открыть [avito.ipynb](avito.ipynb) в ядре этого окружения и выполнить ячейки сверху вниз. Для получения сабмита нужно заранее установить `MAKE_SUBMISSION = True` в настройках ноутбука. Прогнозы сохранятся в `submission-e5-rrf-notebook.csv`, а упакованный ответ - в `submission-e5-rrf-notebook-top10.txt`
+1. Установить зависимости из `uv.lock`
 
-Для отправки на Stepik нужно вставить содержимое TXT в поле ответа
+   ```bash
+   uv sync --locked
+   ```
 
-Для повторного подбора параметров нужно установить `optuna==5.1.0` и включить `RUN_OPTUNA = True`
+2. Рассчитать признаки из корня проекта и сохранить кэш
+
+   ```bash
+   uv run --locked python semantic_full.py
+   ```
+
+3. Открыть [avito.ipynb](avito.ipynb) и в нужном окружении запустить все ячейки ноутбука
+4. Для получения сабмита нужно включить `MAKE_SUBMISSION = True` перед запуском и появится файл `submission-e5-rrf-notebook-top10.txt`
